@@ -77,17 +77,26 @@ docker compose -f d:/MyProjects/ragflow/docker/docker-compose.yml up -d --force-
 
 ## Profile 说明
 
-v0.26.0 使用 `include` 自动加载基础服务，无需手动指定 `--profile`。只需选择 CPU 或 GPU 模式：
+v0.26.0 使用 `include` 自动加载基础服务，Profile 通过 `docker/.env` 配置，无需命令行指定：
+
+```bash
+# docker/.env 中的配置：
+DEVICE=${DEVICE:-cpu}                    # cpu 或 gpu
+DOC_ENGINE=${DOC_ENGINE:-elasticsearch} # elasticsearch / infinity / opensearch
+COMPOSE_PROFILES=${DOC_ENGINE},${DEVICE} # 自动组合
+```
 
 | Profile | 包含服务 | 用途 |
 |---------|---------|------|
 | `cpu` | `ragflow-cpu` | RAGFlow 主服务（CPU 模式） |
 | `gpu` | `ragflow-gpu` | RAGFlow 主服务（GPU 模式，需要 NVIDIA 驱动） |
 
-文档引擎选择（在 `docker/.env` 中配置）：
+文档引擎选择（修改 `docker/.env` 中的 `DOC_ENGINE`）：
 - `DOC_ENGINE=elasticsearch`：Elasticsearch（默认）
 - `DOC_ENGINE=infinity`：Infinity
 - `DOC_ENGINE=opensearch`：OpenSearch
+
+> **与 v0.25.6 的区别**：不再需要命令行指定 `--profile cpu --profile elasticsearch`，改在 `.env` 中配置即可。
 
 ---
 
