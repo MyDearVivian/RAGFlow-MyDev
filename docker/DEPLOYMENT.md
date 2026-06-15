@@ -2,6 +2,8 @@
 
 本文档记录 RAGFlow 在 Windows Docker Desktop 环境下的端口配置、启动命令和 MCP Server 配置。
 
+> **当前版本**：v0.26.0（2026-06-16 更新）
+
 ---
 
 ## 端口一览
@@ -30,19 +32,30 @@
 ### 完整启动（推荐）
 
 ```bash
-docker compose -f d:/MyProjects/ragflow/docker/docker-compose.yml --profile cpu --profile elasticsearch up -d
+# 启动基础服务（MySQL, ES, Redis, MinIO）
+docker compose -f d:/MyProjects/ragflow/docker/docker-compose-base.yml up -d
+
+# 等待 ES 启动（约 30 秒）
+sleep 30
+
+# 启动 RAGFlow 服务
+docker compose -f d:/MyProjects/ragflow/docker/docker-compose.yml up -d
 ```
 
 ### 停止
 
 ```bash
-docker compose -f d:/MyProjects/ragflow/docker/docker-compose.yml --profile cpu --profile elasticsearch down
+# 停止 RAGFlow 服务
+docker compose -f d:/MyProjects/ragflow/docker/docker-compose.yml down
+
+# 停止基础服务（可选，通常保持运行）
+docker compose -f d:/MyProjects/ragflow/docker/docker-compose-base.yml down
 ```
 
 ### 重启
 
 ```bash
-docker compose -f d:/MyProjects/ragflow/docker/docker-compose.yml --profile cpu --profile elasticsearch restart
+docker compose -f d:/MyProjects/ragflow/docker/docker-compose.yml restart
 ```
 
 ### 查看日志
@@ -64,27 +77,26 @@ docker logs -f docker-es01-1
 ### 重建容器（配置变更后）
 
 ```bash
-docker compose -f d:/MyProjects/ragflow/docker/docker-compose.yml --profile cpu --profile elasticsearch up -d --force-recreate
+docker compose -f d:/MyProjects/ragflow/docker/docker-compose.yml up -d --force-recreate
 ```
 
-> **注意**：`--profile cpu` 和 `--profile elasticsearch` 缺一不可。缺少 `--profile elasticsearch` 会导致 Elasticsearch 不启动，RAGFlow 无法正常工作。
+> **注意**：v0.26.0 使用 `include` 自动加载 `docker-compose-base.yml`，无需手动指定 `--profile`。
 
 ---
 
 ## Profile 说明
 
+v0.26.0 使用 `include` 自动加载基础服务，无需手动指定 `--profile`。只需选择 CPU 或 GPU 模式：
+
 | Profile | 包含服务 | 用途 |
 |---------|---------|------|
 | `cpu` | `ragflow-cpu` | RAGFlow 主服务（CPU 模式） |
 | `gpu` | `ragflow-gpu` | RAGFlow 主服务（GPU 模式，需要 NVIDIA 驱动） |
-| `elasticsearch` | `es01` | Elasticsearch 搜索引擎（默认文档引擎） |
-| `infinity` | `infinity` | Infinity 替代搜索引擎 |
-| `opensearch` | `opensearch01` | OpenSearch 替代搜索引擎 |
-| `kibana` | `kibana` | Elasticsearch 可视化工具 |
 
-常用组合：
-- CPU + ES：`--profile cpu --profile elasticsearch`
-- GPU + ES：`--profile gpu --profile elasticsearch`
+文档引擎选择（在 `docker/.env` 中配置）：
+- `DOC_ENGINE=elasticsearch`：Elasticsearch（默认）
+- `DOC_ENGINE=infinity`：Infinity
+- `DOC_ENGINE=opensearch`：OpenSearch
 
 ---
 
@@ -97,6 +109,7 @@ docker compose -f d:/MyProjects/ragflow/docker/docker-compose.yml --profile cpu 
 ```yaml
 command:
   - --enable-adminserver
+  - --init-model-provider-tables  # v0.26.0 新增，初始化模型提供者表
   - --enable-mcpserver
   - --mcp-host=0.0.0.0
   - --mcp-port=9382
@@ -108,6 +121,7 @@ command:
 
 | 参数 | 说明 |
 |------|------|
+| `--init-model-provider-tables` | **v0.26.0 新增**：初始化模型提供者相关的数据库表，首次启动或升级后必需 |
 | `--mcp-host=0.0.0.0` | 绑定所有网卡，允许局域网访问。改为 `127.0.0.1` 则仅容器内部可访问 |
 | `--mcp-port=9382` | MCP 监听端口，需与 `.env` 中 `SVR_MCP_PORT` 一致 |
 | `--mcp-base-url` | MCP 连接 RAGFlow API 的地址（容器内部通信） |
@@ -128,6 +142,9 @@ Web UI → 设置 → API Token → 创建。
 可通过以下参数禁用：
 - `--no-transport-sse-enabled` 禁用 SSE
 - `--no-transport-streamable-http-enabled` 禁用 Streamable HTTP
+- `--no-json-response` 禁用 JSON 响应模式（在 Streamable HTTP 传输中，改用 SSE）
+
+> **注意**：`host` 模式需要配合 `--no-transport-streamable-http-enabled` 使用，即 host + streamable-http 暂不支持。
 
 ### MCP Client 配置示例
 
@@ -181,6 +198,32 @@ curl -s http://192.168.31.97:9382/mcp -X POST \
 
 ---
 
+## v0.26.0 新增功能
+
+### 模型管理
+
+- **多 API Key 支持**：同一模型提供者可配置多个 API Key，提高可用性
+- **自动填充模型列表**：Ollama、OpenRouter、vLLM、OpenAI-API-Compatible 等支持自动获取可用模型列表
+- **动态模型选择**：UI 中的模型下拉列表会自动从远程提供者获取当前可用模型
+
+### 数据源连接器（v0.26.0 新增）
+
+| 连接器 | 说明 |
+|--------|------|
+| Outlook | 微软邮箱数据源 |
+| OneDrive | 微软云存储 |
+| Microsoft Teams | 微软团队协作 |
+| Slack | 团队通讯工具 |
+| SharePoint | 微软企业文档管理 |
+| Salesforce | CRM 系统 |
+| Azure Blob Storage | 微软对象存储 |
+
+### GraphRAG 改进
+
+- **检查点和恢复**：社区提取和实体解析支持检查点和恢复，避免长时间任务中断后需要重新开始
+
+---
+
 ## Windows 防火墙配置
 
 管理员 PowerShell 执行，放行局域网访问：
@@ -226,7 +269,7 @@ docker-minio-1         Up x minutes (healthy)
 ```bash
 docker ps -a --filter "name=es01" --format "{{.Names}}\t{{.Status}}"
 ```
-如果 ES 未启动，说明缺少 `--profile elasticsearch`。
+如果 ES 未启动，检查 `docker-compose-base.yml` 是否正常加载。
 
 ### 局域网其他设备无法访问
 
@@ -240,6 +283,61 @@ Docker Desktop 启动容器时会读取 `docker-compose.yml` 中的 `command` �
 ```bash
 docker logs docker-ragflow-cpu-1 2>&1 | grep -i "mcp"
 ```
+
+---
+
+## 版本升级指南
+
+### 从 v0.25.x 升级到 v0.26.0
+
+1. **停止当前容器**
+   ```bash
+   docker compose down
+   ```
+
+2. **备份 .env 文件**
+   ```bash
+   cp docker/.env docker/.env.backup
+   ```
+
+3. **切换到新版本代码**
+   ```bash
+   git fetch origin --tags
+   git checkout v0.26.0
+   git checkout -b feat/enable-mcp-server-v0.26.0  # 创建新分支
+   ```
+
+4. **恢复 .env 并更新版本号**
+   ```bash
+   cp docker/.env.backup docker/.env
+   # 编辑 docker/.env，将 RAGFLOW_IMAGE 中的版本号改为 v0.26.0
+   ```
+
+5. **Cherry-pick 自定义提交（如有）**
+   ```bash
+   git cherry-pick <你的提交 hash>
+   ```
+
+6. **添加新版本必需参数**
+   
+   在 `docker-compose.yml` 的 `command` 中添加：
+   ```yaml
+   - --init-model-provider-tables
+   ```
+
+7. **拉取新镜像并启动**
+   ```bash
+   docker compose pull
+   docker compose up -d
+   ```
+
+8. **验证启动**
+   ```bash
+   docker logs -f docker-ragflow-cpu-1
+   # 确认看到 "RAGFlow version: v0.26.0"
+   ```
+
+> **重要**：升级时**不要**使用 `docker compose down -v`，`-v` 参数会删除数据卷导致数据丢失。
 
 ---
 
