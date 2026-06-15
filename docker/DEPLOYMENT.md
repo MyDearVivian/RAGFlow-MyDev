@@ -31,25 +31,16 @@
 
 ### 完整启动（推荐）
 
+v0.26.0 使用 `include` 自动加载基础服务，一个命令即可启动全部：
+
 ```bash
-# 启动基础服务（MySQL, ES, Redis, MinIO）
-docker compose -f d:/MyProjects/ragflow/docker/docker-compose-base.yml up -d
-
-# 等待 ES 启动（约 30 秒）
-sleep 30
-
-# 启动 RAGFlow 服务
 docker compose -f d:/MyProjects/ragflow/docker/docker-compose.yml up -d
 ```
 
 ### 停止
 
 ```bash
-# 停止 RAGFlow 服务
 docker compose -f d:/MyProjects/ragflow/docker/docker-compose.yml down
-
-# 停止基础服务（可选，通常保持运行）
-docker compose -f d:/MyProjects/ragflow/docker/docker-compose-base.yml down
 ```
 
 ### 重启
@@ -329,6 +320,7 @@ docker logs docker-ragflow-cpu-1 2>&1 | grep -i "mcp"
    ```bash
    docker compose pull
    docker compose up -d
+   # 一个命令自动启动所有服务（基础服务 + RAGFlow）
    ```
 
 8. **验证启动**
