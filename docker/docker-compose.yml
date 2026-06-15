@@ -27,6 +27,7 @@ services:
 
     command:
       - --enable-adminserver
+      - --init-model-provider-tables
       - --enable-mcpserver
       - --mcp-host=0.0.0.0
       - --mcp-port=9382
@@ -83,6 +84,7 @@ services:
 
     command:
       - --enable-adminserver
+      - --init-model-provider-tables
       - --enable-mcpserver
       - --mcp-host=0.0.0.0
       - --mcp-port=9382
