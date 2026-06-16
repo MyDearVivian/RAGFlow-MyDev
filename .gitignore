@@ -235,3 +235,7 @@ bin/*
 .claude/settings.local.json
 
 .run/
+
+# Local environment config (do not track, keep local during rebase)
+docker/.env
+docker/.env.backup

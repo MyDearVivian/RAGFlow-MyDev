@@ -286,6 +286,49 @@ docker logs docker-ragflow-cpu-1 2>&1 | grep -i "mcp"
 
 ---
 
+## 与上游仓库同步
+
+本项目基于 [infiniflow/ragflow](https://github.com/infiniflow/ragflow) 做二次开发，本地分支 `feat/my-dev` 包含自定义特性。
+
+### 远端仓库配置
+
+| Remote | URL | 用途 |
+|--------|-----|------|
+| `origin` | `https://github.com/MyDearVivian/RAGFlow-MyDev.git` | 自己的仓库，`git push` 到这里 |
+| `upstream` | `https://github.com/infiniflow/ragflow.git` | 官方仓库，同步更新用 |
+
+### 同步步骤（每次同步执行）
+
+```bash
+# 1. 拉取官方最新代码
+git fetch upstream
+
+# 2. 切到本地 main，合并官方 main
+git checkout main
+git merge upstream/main
+
+# 3. 切回定制分支，rebase 到最新 main（保证自定义提交在最顶部）
+git checkout feat/my-dev
+git rebase main
+```
+
+> **如果 rebase 出现冲突**：Git 会暂停并标记冲突文件。手动解决冲突后：
+> ```bash
+> git add <冲突文件>
+> git rebase --continue
+> ```
+> 如果想放弃 rebase：`git rebase --abort`
+
+### 推送到自己的仓库
+
+```bash
+git push origin feat/my-dev --force-with-lease
+```
+
+> `--force-with-lease` 比 `--force` 更安全，防止覆盖他人推送。
+
+---
+
 ## 版本升级指南
 
 ### 从 v0.25.x 升级到 v0.26.0
