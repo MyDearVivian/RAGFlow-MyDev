@@ -235,6 +235,3 @@ bin/*
 .claude/settings.local.json
 
 .run/
-
-# Upload tool (independent git repo)
-upload/
